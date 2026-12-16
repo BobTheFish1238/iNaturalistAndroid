@@ -62,7 +62,7 @@ android {
     }
 
     defaultConfig {
-        applicationId "org.inaturalist.android"
+        applicationId "org.inaturalist.android.mod"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
 

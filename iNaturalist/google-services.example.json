@@ -8,7 +8,7 @@
       "client_info": {
         "mobilesdk_app_id": "abcde",
         "android_client_info": {
-          "package_name": "org.inaturalist.android"
+          "package_name": "org.inaturalist.android.mod"
         }
       },
       "api_key": [

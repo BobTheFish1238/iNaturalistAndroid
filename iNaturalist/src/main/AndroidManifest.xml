@@ -23,10 +23,10 @@
     <uses-feature android:name="android.hardware.location.gps" />
 
     <permission
-        android:name="org.inaturalist.android.permission.MAPS_RECEIVE"
+        android:name="${applicationId}.permission.MAPS_RECEIVE"
         android:protectionLevel="signature" />
 
-    <uses-permission android:name="org.inaturalist.android.permission.MAPS_RECEIVE" />
+    <uses-permission android:name="${applicationId}.permission.MAPS_RECEIVE" />
 
     <uses-feature
         android:glEsVersion="0x00020000"
@@ -634,7 +634,7 @@
 
         <provider
             android:name=".ObservationProvider"
-            android:authorities="org.inaturalist.android.observation;org.inaturalist.android.observation_sound;org.inaturalist.android.observation_photo;org.inaturalist.android.project;org.inaturalist.android.project_observation;org.inaturalist.android.project_field;org.inaturalist.android.project_field_value"></provider>
+            android:authorities="${applicationId}.observation;${applicationId}.observation_sound;${applicationId}.observation_photo;${applicationId}.project;${applicationId}.project_observation;${applicationId}.project_field;${applicationId}.project_field_value"></provider>
 
         <activity
             android:name=".ProfileEditor"
