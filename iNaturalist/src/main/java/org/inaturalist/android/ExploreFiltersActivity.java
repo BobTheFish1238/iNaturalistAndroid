@@ -76,6 +76,7 @@ public class ExploreFiltersActivity extends AppCompatActivity {
     private static final int REQUEST_CODE_SEARCH_PROJECTS = 0x1000;
     private static final int REQUEST_CODE_SEARCH_USERS = 0x1001;
     private static final int REQUEST_CODE_SEARCH_WITHOUT_IDENT_USERS = 0x1002;
+    private static final int REQUEST_CODE_SEARCH_IDENT_USERS = 0x1003;
     private static final String TAG = "ExploreFiltersActivity";
 
     private INaturalistApp mApp;
@@ -106,6 +107,13 @@ public class ExploreFiltersActivity extends AppCompatActivity {
     private View mAddIdentTaxonExclusive;
     private final Set<String> mResolvedTaxa = new HashSet<>(); // Taxon IDs whose name we already tried to look up
     private Spinner mGeoprivacy;
+    private ImageView mIdentUserPic;
+    private TextView mIdentUserName;
+    private ImageView mClearIdentUser;
+    private android.widget.LinearLayout mWithoutTaxaContainer;
+    private View mAddWithoutTaxon;
+    private Spinner mHighestRank;
+    private Spinner mLowestRank;
     private Spinner mTaxonGeoprivacy;
     private EditText mFiltersUrl;
     private View mCopyFiltersUrl;
@@ -234,6 +242,13 @@ public class ExploreFiltersActivity extends AppCompatActivity {
         mIdentTaxaExclusiveContainer = (android.widget.LinearLayout) findViewById(R.id.ident_taxa_exclusive_container);
         mAddIdentTaxonExclusive = findViewById(R.id.add_ident_taxon_exclusive);
         mGeoprivacy = (Spinner) findViewById(R.id.geoprivacy);
+        mIdentUserPic = (ImageView) findViewById(R.id.ident_user_pic);
+        mIdentUserName = (TextView) findViewById(R.id.ident_user_name);
+        mClearIdentUser = (ImageView) findViewById(R.id.clear_ident_user);
+        mWithoutTaxaContainer = (android.widget.LinearLayout) findViewById(R.id.without_taxa_container);
+        mAddWithoutTaxon = findViewById(R.id.add_without_taxon);
+        mHighestRank = (Spinner) findViewById(R.id.highest_rank);
+        mLowestRank = (Spinner) findViewById(R.id.lowest_rank);
         mTaxonGeoprivacy = (Spinner) findViewById(R.id.taxon_geoprivacy);
         mFiltersUrl = (EditText) findViewById(R.id.filters_url);
         mCopyFiltersUrl = findViewById(R.id.copy_filters_url);
@@ -379,6 +394,78 @@ public class ExploreFiltersActivity extends AppCompatActivity {
                 intent.putExtra(ItemSearchActivity.SEARCH_URL, searchUrl);
                 intent.putExtra(ItemSearchActivity.IS_USER, true);
                 startActivityForResult(intent, REQUEST_CODE_SEARCH_WITHOUT_IDENT_USERS);
+            }
+        });
+
+        // Identified by user (ident_user_id)
+        mClearIdentUser.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                if (mSearchFilters == null) return;
+
+                mSearchFilters.identUser = null;
+                refreshViewState();
+            }
+        });
+
+        mIdentUserName.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                String searchUrl = INaturalistService.API_HOST + "/users/autocomplete";
+                Intent intent = new Intent(ExploreFiltersActivity.this, ItemSearchActivity.class);
+                intent.putExtra(ItemSearchActivity.RETURN_RESULT, true);
+                intent.putExtra(ItemSearchActivity.SEARCH_HINT_TEXT, getString(R.string.search_users));
+                intent.putExtra(ItemSearchActivity.SEARCH_URL, searchUrl);
+                intent.putExtra(ItemSearchActivity.IS_USER, true);
+                startActivityForResult(intent, REQUEST_CODE_SEARCH_IDENT_USERS);
+            }
+        });
+
+        // Taxa to exclude (without_taxon_id)
+        mAddWithoutTaxon.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                if (mSearchFilters == null) return;
+                showTaxonSearchDialog(mSearchFilters.withoutTaxa, R.string.filter_add_without_taxon);
+            }
+        });
+
+        // Highest / lowest rank (first item = any, then one per rank in ExploreSearchFilters.RANKS)
+        ArrayList<String> rankItems = new ArrayList<>();
+        rankItems.add(getString(R.string.any));
+        for (String rank : ExploreSearchFilters.RANKS) {
+            rankItems.add(ExploreSearchFilters.rankLabel(rank));
+        }
+        ArrayAdapter<String> rankAdapter = new ArrayAdapter<>(this, android.R.layout.simple_spinner_item, rankItems);
+        rankAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        mHighestRank.setAdapter(rankAdapter);
+        mLowestRank.setAdapter(rankAdapter);
+
+        mHighestRank.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
+            @Override
+            public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
+                if (mSearchFilters == null) return;
+
+                mSearchFilters.hrank = (position <= 0) ? null : ExploreSearchFilters.RANKS[position - 1];
+                refreshResetFiltersButton();
+            }
+
+            @Override
+            public void onNothingSelected(AdapterView<?> parent) {
+            }
+        });
+
+        mLowestRank.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
+            @Override
+            public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
+                if (mSearchFilters == null) return;
+
+                mSearchFilters.lrank = (position <= 0) ? null : ExploreSearchFilters.RANKS[position - 1];
+                refreshResetFiltersButton();
+            }
+
+            @Override
+            public void onNothingSelected(AdapterView<?> parent) {
             }
         });
 
@@ -1005,6 +1092,9 @@ public class ExploreFiltersActivity extends AppCompatActivity {
 
         refreshTaxaLists();
 
+        refreshUserRow(mSearchFilters.identUser, mIdentUserPic, mIdentUserName, mClearIdentUser);
+        mHighestRank.setSelection(rankIndex(mSearchFilters.hrank));
+        mLowestRank.setSelection(rankIndex(mSearchFilters.lrank));
         List<String> geoprivacyValues = Arrays.asList(getResources().getStringArray(R.array.explore_geoprivacy_values));
         mGeoprivacy.setSelection(Math.max(0, geoprivacyValues.indexOf(mSearchFilters.geoprivacy != null ? mSearchFilters.geoprivacy : "")));
         mTaxonGeoprivacy.setSelection(Math.max(0, geoprivacyValues.indexOf(mSearchFilters.taxonGeoprivacy != null ? mSearchFilters.taxonGeoprivacy : "")));
@@ -1140,12 +1230,51 @@ public class ExploreFiltersActivity extends AppCompatActivity {
         return Math.round(value * getResources().getDisplayMetrics().density);
     }
 
+    // Shows (or clears) the picked user in one of the "user" filter rows
+    private void refreshUserRow(JSONObject user, ImageView pic, TextView name, ImageView clear) {
+        if (user == null) {
+            clear.setVisibility(View.GONE);
+            name.setText("");
+            pic.setImageResource(R.drawable.ic_account_circle_black_48dp);
+            pic.setColorFilter(Color.parseColor("#5D5D5D"));
+            return;
+        }
+
+        clear.setVisibility(View.VISIBLE);
+        BindingAdapterUtils.increaseTouch(clear, 80);
+        name.setText(user.optString("login"));
+        pic.setColorFilter(null);
+
+        String iconUrl = user.has("icon") ? user.optString("icon") : user.optString("icon_url");
+        if ((iconUrl == null) || (iconUrl.length() == 0)) {
+            pic.setImageResource(R.drawable.ic_account_circle_black_48dp);
+        } else {
+            Picasso.with(this).
+                    load(iconUrl).
+                    placeholder(R.drawable.ic_account_circle_black_48dp).
+                    fit().
+                    centerCrop().
+                    transform(new UserActivitiesAdapter.CircleTransform()).
+                    into(pic);
+        }
+    }
+
+    // Spinner position of a rank (0 = any)
+    private static int rankIndex(String rank) {
+        if (rank == null) return 0;
+        for (int i = 0; i < ExploreSearchFilters.RANKS.length; i++) {
+            if (ExploreSearchFilters.RANKS[i].equals(rank)) return i + 1;
+        }
+        return 0;
+    }
+
     private void refreshTaxaLists() {
         if (mSearchFilters == null) return;
 
         List<String> unknownNames = new ArrayList<>();
         refreshTaxaList(mIdentTaxaContainer, mSearchFilters.identTaxa, unknownNames);
         refreshTaxaList(mIdentTaxaExclusiveContainer, mSearchFilters.identTaxaExclusive, unknownNames);
+        refreshTaxaList(mWithoutTaxaContainer, mSearchFilters.withoutTaxa, unknownNames);
 
         if (!unknownNames.isEmpty()) resolveTaxonNames(unknownNames);
     }
@@ -1219,6 +1348,7 @@ public class ExploreFiltersActivity extends AppCompatActivity {
                                 String label = taxonLabel(taxon);
                                 if (mSearchFilters.identTaxa.containsKey(id)) mSearchFilters.identTaxa.put(id, label);
                                 if (mSearchFilters.identTaxaExclusive.containsKey(id)) mSearchFilters.identTaxaExclusive.put(id, label);
+                                if (mSearchFilters.withoutTaxa.containsKey(id)) mSearchFilters.withoutTaxa.put(id, label);
                             }
                             refreshTaxaLists();
                         }
@@ -1522,6 +1652,15 @@ public class ExploreFiltersActivity extends AppCompatActivity {
             if (resultCode == RESULT_OK) {
                 try {
                     mSearchFilters.project = new JSONObject(data.getStringExtra(ItemSearchActivity.RESULT));
+                    refreshViewState();
+                } catch (JSONException e) {
+                    Logger.tag(TAG).error(e);
+                }
+            }
+        } else if (requestCode == REQUEST_CODE_SEARCH_IDENT_USERS) {
+            if (resultCode == RESULT_OK) {
+                try {
+                    mSearchFilters.identUser = new JSONObject(data.getStringExtra(ItemSearchActivity.RESULT));
                     refreshViewState();
                 } catch (JSONException e) {
                     Logger.tag(TAG).error(e);

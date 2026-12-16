@@ -1128,6 +1128,17 @@
     <string name="filter_ident_taxa_exclusive_with_value">IDs of all: %1$s</string>
     <string name="filter_search_taxa">Search taxa</string>
     <string name="filter_remove_taxon">Remove taxon</string>
+    <!-- Explore filters: identified by a user / excluded taxa / rank limits -->
+    <string name="filter_ident_user">Identified by user</string>
+    <string name="filter_ident_user_with_value">Identified by: %1$s</string>
+    <string name="filter_remove_ident_user">Remove identified-by filter</string>
+    <string name="filter_without_taxa">Exclude taxa</string>
+    <string name="filter_add_without_taxon">Add taxon to exclude</string>
+    <string name="filter_without_taxon_with_value">Excluding: %1$s</string>
+    <string name="filter_highest_rank">Highest rank</string>
+    <string name="filter_lowest_rank">Lowest rank</string>
+    <string name="filter_highest_rank_with_value">Highest rank: %1$s</string>
+    <string name="filter_lowest_rank_with_value">Lowest rank: %1$s</string>
     <!-- Observation page: section listing the observation fields (e.g. "DNA Barcode ITS") and their values -->
     <string name="observation_fields">Observation Fields</string>
     <string name="observation_field_value_copied">Value copied to clipboard</string>

@@ -414,6 +414,107 @@
                     android:layout_width="match_parent"
                     android:layout_height="1dp" />
 
+                <RelativeLayout
+                    android:layout_marginStart="16dp"
+                    android:layout_marginEnd="16dp"
+                    android:layout_marginTop="20dp"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content">
+
+                    <ImageView
+                        android:id="@+id/ident_user_pic"
+                        android:layout_centerVertical="true"
+                        android:layout_alignParentStart="true"
+                        android:src="@drawable/ic_person_black_24dp"
+                        android:layout_width="20dp"
+                        android:layout_height="20dp"
+                        android:importantForAccessibility="no"
+                        />
+
+                    <ImageButton
+                        android:id="@+id/clear_ident_user"
+                        android:layout_width="24dp"
+                        android:layout_height="24dp"
+                        android:src="@drawable/ic_clear_white_48dp"
+                        android:tint="#61000000"
+                        android:layout_centerVertical="true"
+                        android:layout_alignParentEnd="true"
+                        android:contentDescription="@string/filter_remove_ident_user"
+                        android:background="@android:color/transparent"
+                        android:scaleType="fitCenter"
+                        />
+                    <TextView
+                        android:id="@+id/ident_user_name"
+                        android:hint="@string/filter_ident_user"
+                        android:textSize="16sp"
+                        android:lines="1"
+                        android:ellipsize="end"
+                        android:textDirection="locale"
+                        android:textColor="#000000"
+                        android:layout_toEndOf="@id/ident_user_pic"
+                        android:layout_toStartOf="@id/clear_ident_user"
+                        android:layout_marginStart="10dp"
+                        android:layout_marginEnd="20dp"
+                        android:layout_centerVertical="true"
+                        android:layout_marginBottom="20dp"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        />
+
+                    <View
+                        android:background="#61000000"
+                        android:layout_alignParentBottom="true"
+                        android:layout_width="match_parent"
+                        android:layout_height="1dp" />
+
+                </RelativeLayout>
+
+                <TextView
+                    android:text="@string/filter_without_taxa"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:textSize="14sp"
+                    android:textColor="#61000000"
+                    android:layout_marginTop="20dp"
+                    android:layout_marginBottom="4dp"
+                    android:layout_marginStart="16dp"
+                    android:layout_marginEnd="16dp"
+                    />
+
+                <LinearLayout
+                    android:id="@+id/without_taxa_container"
+                    android:orientation="vertical"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="16dp"
+                    android:layout_marginEnd="16dp"
+                    />
+
+                <TextView
+                    android:id="@+id/add_without_taxon"
+                    android:text="@string/filter_add_without_taxon"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:textSize="16sp"
+                    android:textColor="@color/inatapptheme_color"
+                    android:paddingTop="8dp"
+                    android:paddingBottom="12dp"
+                    android:layout_marginStart="16dp"
+                    android:layout_marginEnd="16dp"
+                    android:minHeight="48dp"
+                    android:gravity="center_vertical"
+                    android:background="?android:attr/selectableItemBackground"
+                    android:clickable="true"
+                    android:focusable="true"
+                    />
+
+                <View
+                    android:background="#61000000"
+                    android:layout_marginStart="16dp"
+                    android:layout_marginEnd="16dp"
+                    android:layout_width="match_parent"
+                    android:layout_height="1dp" />
+
                 <View
                     android:layout_marginTop="25dp"
                     android:layout_marginBottom="20dp"
@@ -914,6 +1015,44 @@
                     android:layout_marginEnd="16dp"
                     android:layout_marginBottom="15dp"
                     android:entries="@array/explore_oauth_app_items"
+                    />
+
+                <TextView
+                    android:text="@string/filter_highest_rank"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:textSize="14sp"
+                    android:textColor="#61000000"
+                    android:layout_marginBottom="10dp"
+                    android:layout_marginStart="16dp"
+                    />
+
+                <Spinner
+                    android:id="@+id/highest_rank"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="16dp"
+                    android:layout_marginEnd="16dp"
+                    android:layout_marginBottom="15dp"
+                    />
+
+                <TextView
+                    android:text="@string/filter_lowest_rank"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:textSize="14sp"
+                    android:textColor="#61000000"
+                    android:layout_marginBottom="10dp"
+                    android:layout_marginStart="16dp"
+                    />
+
+                <Spinner
+                    android:id="@+id/lowest_rank"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="16dp"
+                    android:layout_marginEnd="16dp"
+                    android:layout_marginBottom="15dp"
                     />
 
             </LinearLayout>

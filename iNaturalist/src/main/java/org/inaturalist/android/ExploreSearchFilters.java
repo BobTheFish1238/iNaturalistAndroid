@@ -40,6 +40,7 @@ public class ExploreSearchFilters implements Serializable {
     public transient JSONObject project;
     public transient JSONObject user;
     public transient JSONObject withoutIdentUser; // Exclude observations identified by this user
+    public transient JSONObject identUser; // Only observations identified by this user
     public transient LatLngBounds mapBounds;
     public Set<String> iconicTaxa = new HashSet<>();
     public Set<String> qualityGrade = new HashSet<>();
@@ -71,6 +72,7 @@ public class ExploreSearchFilters implements Serializable {
     private String projectJson;
     private String userJson;
     private String withoutIdentUserJson;
+    private String identUserJson;
 
     public Integer annotationNameId;
     public String annotationName;
@@ -116,6 +118,33 @@ public class ExploreSearchFilters implements Serializable {
     //  - identTaxaExclusive: observations with identifications of ALL of these taxa -> ident_taxon_id_exclusive
     public LinkedHashMap<String, String> identTaxa = new LinkedHashMap<>();
     public LinkedHashMap<String, String> identTaxaExclusive = new LinkedHashMap<>();
+
+    // Taxon filters:
+    //  - withoutTaxa: taxa to exclude (and their descendants) -> without_taxon_id. Key = taxon ID, value = display label (may be null)
+    //  - hrank / lrank: only taxa ranked at or below hrank / at or above lrank (one of RANKS, or null)
+    public LinkedHashMap<String, String> withoutTaxa = new LinkedHashMap<>();
+    public String hrank = null;
+    public String lrank = null;
+
+    // Ranks supported by the hrank / lrank params, from the highest to the lowest
+    public static final String[] RANKS = {
+            "kingdom", "phylum", "subphylum", "superclass", "class", "subclass", "infraclass",
+            "superorder", "order", "suborder", "infraorder", "superfamily", "family", "subfamily",
+            "supertribe", "tribe", "subtribe", "genus", "genushybrid", "subgenus", "section", "subsection",
+            "complex", "species", "hybrid", "subspecies", "variety", "form"
+    };
+
+    public static boolean isRank(String value) {
+        if (value == null) return false;
+        for (String rank : RANKS) {
+            if (rank.equals(value)) return true;
+        }
+        return false;
+    }
+
+    public static String rankLabel(String rank) {
+        return StringUtils.capitalize(rank);
+    }
 
     /** Comma separated taxon IDs (e.g. "47126,3"), or null if empty */
     public static String taxonIds(Map<String, String> taxa) {
@@ -171,6 +200,10 @@ public class ExploreSearchFilters implements Serializable {
         oauthApplicationId = null;
         identTaxa = new LinkedHashMap<>();
         identTaxaExclusive = new LinkedHashMap<>();
+        identUser = null;
+        withoutTaxa = new LinkedHashMap<>();
+        hrank = null;
+        lrank = null;
         extraParams = new LinkedHashMap<>();
     }
 
@@ -191,6 +224,8 @@ public class ExploreSearchFilters implements Serializable {
                 (maxPositionalAccuracy != null) || (oauthApplicationId != null) ||
                 ((identTaxa != null) && !identTaxa.isEmpty()) ||
                 ((identTaxaExclusive != null) && !identTaxaExclusive.isEmpty()) ||
+                (identUser != null) || ((withoutTaxa != null) && !withoutTaxa.isEmpty()) ||
+                (hrank != null) || (lrank != null) ||
                 (extraParams != null && !extraParams.isEmpty());
     }
 
@@ -200,6 +235,7 @@ public class ExploreSearchFilters implements Serializable {
         projectJson = project != null ? project.toString() : null;
         userJson = user != null ? user.toString() : null;
         withoutIdentUserJson = withoutIdentUser != null ? withoutIdentUser.toString() : null;
+        identUserJson = identUser != null ? identUser.toString() : null;
 
         oos.defaultWriteObject();
 
@@ -220,6 +256,8 @@ public class ExploreSearchFilters implements Serializable {
             // Filters saved by an older version of the app don't have these
             if (identTaxa == null) identTaxa = new LinkedHashMap<>();
             if (identTaxaExclusive == null) identTaxaExclusive = new LinkedHashMap<>();
+            if (withoutTaxa == null) withoutTaxa = new LinkedHashMap<>();
+            identUser = identUserJson != null ? new JSONObject(identUserJson) : null;
             project = projectJson != null ? new JSONObject(projectJson) : null;
             place = placeJson != null ? new JSONObject(placeJson) : null;
             taxon = taxonJson != null ? new JSONObject(taxonJson) : null;
@@ -276,6 +314,27 @@ public class ExploreSearchFilters implements Serializable {
         String identTaxonIdsExclusive = taxonIds(identTaxaExclusive);
         if (identTaxonIdsExclusive != null) {
             url.append("&ident_taxon_id_exclusive=" + identTaxonIdsExclusive);
+        }
+
+        if (identUser != null) {
+            // Prefer the login (stable when the URL is parsed back), fall back to the ID
+            String identLogin = identUser.optString("login");
+            if (!StringUtils.isEmpty(identLogin)) {
+                url.append("&ident_user_id=" + encodeParam(identLogin));
+            } else if (identUser.optInt("id") > 0) {
+                url.append("&ident_user_id=" + identUser.optInt("id"));
+            }
+        }
+
+        String excludedTaxa = taxonIds(withoutTaxa);
+        if (excludedTaxa != null) {
+            url.append("&without_taxon_id=" + excludedTaxa);
+        }
+        if (isRank(hrank)) {
+            url.append("&hrank=" + hrank);
+        }
+        if (isRank(lrank)) {
+            url.append("&lrank=" + lrank);
         }
 
         if (!qualityGrade.isEmpty()) {
@@ -475,6 +534,30 @@ public class ExploreSearchFilters implements Serializable {
         // Identification taxa (comma separated taxon IDs)
         identTaxa = taxaFromParam(params, "ident_taxon_id", identTaxa);
         identTaxaExclusive = taxaFromParam(params, "ident_taxon_id_exclusive", identTaxaExclusive);
+
+        // Identified by user (login or numeric ID)
+        value = params.get("ident_user_id");
+        if ((value != null) && (!value.isEmpty()) && (!value.contains(","))) {
+            params.remove("ident_user_id");
+            String currentIdentUser = identUser == null ? null : (identUser.has("login") ? identUser.optString("login") : String.valueOf(identUser.optInt("id")));
+            if (!value.equals(currentIdentUser)) {
+                identUser = new JSONObject();
+                try {
+                    identUser.put("login", value);
+                    Integer identUserId = parseInt(value);
+                    if (identUserId != null) identUser.put("id", identUserId);
+                } catch (JSONException e) {
+                    Logger.tag(TAG).error(e);
+                }
+            }
+        } else {
+            identUser = null;
+        }
+
+        // Taxa to exclude + rank limits
+        withoutTaxa = taxaFromParam(params, "without_taxon_id", withoutTaxa);
+        hrank = rankFromParam(params, "hrank");
+        lrank = rankFromParam(params, "lrank");
 
         value = params.get("not_user_id");
         id = value != null ? parseInt(value) : null;
@@ -692,6 +775,20 @@ public class ExploreSearchFilters implements Serializable {
         } // else: not a list of IDs - kept as an extra param
 
         return result;
+    }
+
+    // Parses a rank param (removing it from params when it's understood) - null if missing / not a known rank
+    private static String rankFromParam(Map<String, String> params, String name) {
+        String value = params.get(name);
+        if (value == null) return null;
+        if (value.isEmpty()) {
+            params.remove(name);
+            return null;
+        }
+        String rank = value.toLowerCase(Locale.ENGLISH);
+        if (!isRank(rank)) return null; // Kept as an extra param
+        params.remove(name);
+        return rank;
     }
 
     private static boolean isGeoprivacyValue(String value) {

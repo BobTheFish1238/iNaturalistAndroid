@@ -892,6 +892,26 @@ public class ExploreActivity extends BaseFragmentActivity {
             builder.append(", ");
         }
 
+        if (mSearchFilters.identUser != null) {
+            builder.append(String.format(getString(R.string.filter_ident_user_with_value), mSearchFilters.identUser.optString("login")));
+            builder.append(", ");
+        }
+
+        String excludedTaxa = ExploreSearchFilters.taxonLabels(mSearchFilters.withoutTaxa);
+        if (excludedTaxa != null) {
+            builder.append(String.format(getString(R.string.filter_without_taxon_with_value), excludedTaxa));
+            builder.append(", ");
+        }
+
+        if (ExploreSearchFilters.isRank(mSearchFilters.hrank)) {
+            builder.append(String.format(getString(R.string.filter_highest_rank_with_value), ExploreSearchFilters.rankLabel(mSearchFilters.hrank)));
+            builder.append(", ");
+        }
+        if (ExploreSearchFilters.isRank(mSearchFilters.lrank)) {
+            builder.append(String.format(getString(R.string.filter_lowest_rank_with_value), ExploreSearchFilters.rankLabel(mSearchFilters.lrank)));
+            builder.append(", ");
+        }
+
         List<String> geoprivacyValues = Arrays.asList(getResources().getStringArray(R.array.explore_geoprivacy_values));
         List<String> geoprivacyLabels = Arrays.asList(getResources().getStringArray(R.array.explore_geoprivacy_items));
         if (mSearchFilters.geoprivacy != null) {
