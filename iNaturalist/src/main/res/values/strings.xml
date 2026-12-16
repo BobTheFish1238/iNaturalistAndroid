@@ -1118,6 +1118,19 @@
     <!-- Label for an observation search filter that hides observations a given user has identified -->
     <string name="not_identified_by_user">Not identified by user</string>
     <string name="remove_without_ident_user_filter">Remove not-identified-by filter</string>
+    <!-- Explore filters: observations that have an identification of ANY of the chosen taxa or their descendants (ident_taxon_id) -->
+    <string name="filter_ident_taxa">Has an ID of any of these taxa</string>
+    <string name="filter_add_ident_taxon">Add taxon</string>
+    <string name="filter_ident_taxa_with_value">ID of any: %1$s</string>
+    <!-- Explore filters: observations that have identifications of ALL of the chosen taxa (ident_taxon_id_exclusive) -->
+    <string name="filter_ident_taxa_exclusive">Has IDs of all of these taxa</string>
+    <string name="filter_add_ident_taxon_exclusive">Add taxon</string>
+    <string name="filter_ident_taxa_exclusive_with_value">IDs of all: %1$s</string>
+    <string name="filter_search_taxa">Search taxa</string>
+    <string name="filter_remove_taxon">Remove taxon</string>
+    <!-- Observation page: section listing the observation fields (e.g. "DNA Barcode ITS") and their values -->
+    <string name="observation_fields">Observation Fields</string>
+    <string name="observation_field_value_copied">Value copied to clipboard</string>
     <!-- Label for an observation search filter on the geoprivacy applied because of a taxon's conservation status -->
     <string name="taxon_geoprivacy">Taxon Geoprivacy</string>
     <string name="taxon_geoprivacy_with_value">Taxon Geoprivacy: %1$s</string>

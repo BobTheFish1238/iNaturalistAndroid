@@ -100,6 +100,11 @@ public class ExploreFiltersActivity extends AppCompatActivity {
     private ImageView mWithoutIdentUserPic;
     private TextView mWithoutIdentUserName;
     private ImageView mClearWithoutIdentUser;
+    private android.widget.LinearLayout mIdentTaxaContainer;
+    private View mAddIdentTaxon;
+    private android.widget.LinearLayout mIdentTaxaExclusiveContainer;
+    private View mAddIdentTaxonExclusive;
+    private final Set<String> mResolvedTaxa = new HashSet<>(); // Taxon IDs whose name we already tried to look up
     private Spinner mGeoprivacy;
     private Spinner mTaxonGeoprivacy;
     private EditText mFiltersUrl;
@@ -224,6 +229,10 @@ public class ExploreFiltersActivity extends AppCompatActivity {
         mWithoutIdentUserPic = (ImageView) findViewById(R.id.without_ident_user_pic);
         mWithoutIdentUserName = (TextView) findViewById(R.id.without_ident_user_name);
         mClearWithoutIdentUser = (ImageView) findViewById(R.id.clear_without_ident_user);
+        mIdentTaxaContainer = (android.widget.LinearLayout) findViewById(R.id.ident_taxa_container);
+        mAddIdentTaxon = findViewById(R.id.add_ident_taxon);
+        mIdentTaxaExclusiveContainer = (android.widget.LinearLayout) findViewById(R.id.ident_taxa_exclusive_container);
+        mAddIdentTaxonExclusive = findViewById(R.id.add_ident_taxon_exclusive);
         mGeoprivacy = (Spinner) findViewById(R.id.geoprivacy);
         mTaxonGeoprivacy = (Spinner) findViewById(R.id.taxon_geoprivacy);
         mFiltersUrl = (EditText) findViewById(R.id.filters_url);
@@ -370,6 +379,23 @@ public class ExploreFiltersActivity extends AppCompatActivity {
                 intent.putExtra(ItemSearchActivity.SEARCH_URL, searchUrl);
                 intent.putExtra(ItemSearchActivity.IS_USER, true);
                 startActivityForResult(intent, REQUEST_CODE_SEARCH_WITHOUT_IDENT_USERS);
+            }
+        });
+
+        // Identified as taxa (ident_taxon_id) / only identified as taxa (ident_taxon_id_exclusive)
+        mAddIdentTaxon.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                if (mSearchFilters == null) return;
+                showTaxonSearchDialog(mSearchFilters.identTaxa, R.string.filter_add_ident_taxon);
+            }
+        });
+
+        mAddIdentTaxonExclusive.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                if (mSearchFilters == null) return;
+                showTaxonSearchDialog(mSearchFilters.identTaxaExclusive, R.string.filter_add_ident_taxon_exclusive);
             }
         });
 
@@ -977,6 +1003,8 @@ public class ExploreFiltersActivity extends AppCompatActivity {
             }
         }
 
+        refreshTaxaLists();
+
         List<String> geoprivacyValues = Arrays.asList(getResources().getStringArray(R.array.explore_geoprivacy_values));
         mGeoprivacy.setSelection(Math.max(0, geoprivacyValues.indexOf(mSearchFilters.geoprivacy != null ? mSearchFilters.geoprivacy : "")));
         mTaxonGeoprivacy.setSelection(Math.max(0, geoprivacyValues.indexOf(mSearchFilters.taxonGeoprivacy != null ? mSearchFilters.taxonGeoprivacy : "")));
@@ -1103,6 +1131,247 @@ public class ExploreFiltersActivity extends AppCompatActivity {
                 }
             }
             break;
+        }
+    }
+
+    // ---- Taxa lists (ident_taxon_id / ident_taxon_id_exclusive): a list of removable rows + a search dialog
+
+    private int dp(int value) {
+        return Math.round(value * getResources().getDisplayMetrics().density);
+    }
+
+    private void refreshTaxaLists() {
+        if (mSearchFilters == null) return;
+
+        List<String> unknownNames = new ArrayList<>();
+        refreshTaxaList(mIdentTaxaContainer, mSearchFilters.identTaxa, unknownNames);
+        refreshTaxaList(mIdentTaxaExclusiveContainer, mSearchFilters.identTaxaExclusive, unknownNames);
+
+        if (!unknownNames.isEmpty()) resolveTaxonNames(unknownNames);
+    }
+
+    // Rebuilds the rows of a taxa list. IDs without a known name (e.g. typed into the URL) are added to unknownNames
+    private void refreshTaxaList(android.widget.LinearLayout container, final java.util.LinkedHashMap<String, String> taxa, List<String> unknownNames) {
+        if ((container == null) || (taxa == null)) return;
+
+        container.removeAllViews();
+
+        for (final java.util.Map.Entry<String, String> taxon : new ArrayList<>(taxa.entrySet())) {
+            final String taxonId = taxon.getKey();
+            boolean hasName = !android.text.TextUtils.isEmpty(taxon.getValue());
+            if (!hasName && !mResolvedTaxa.contains(taxonId) && !unknownNames.contains(taxonId)) unknownNames.add(taxonId);
+
+            android.widget.LinearLayout row = new android.widget.LinearLayout(this);
+            row.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+            row.setGravity(android.view.Gravity.CENTER_VERTICAL);
+            row.setPadding(0, dp(6), 0, dp(6));
+
+            TextView name = new TextView(this);
+            name.setText(hasName ? taxon.getValue() : ("#" + taxonId));
+            name.setTextSize(16);
+            name.setTextColor(Color.parseColor("#000000"));
+            name.setSingleLine(true);
+            name.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            row.addView(name, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+            android.widget.ImageButton remove = new android.widget.ImageButton(this);
+            remove.setImageResource(R.drawable.ic_clear_white_48dp);
+            remove.setColorFilter(Color.parseColor("#61000000"));
+            remove.setBackgroundColor(Color.TRANSPARENT);
+            remove.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            remove.setContentDescription(getString(R.string.filter_remove_taxon));
+            remove.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    taxa.remove(taxonId);
+                    refreshViewState();
+                }
+            });
+            row.addView(remove, new android.widget.LinearLayout.LayoutParams(dp(24), dp(24)));
+
+            container.addView(row, new android.widget.LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        }
+    }
+
+    // Taxon IDs that came from an edited URL don't have a name - look them up
+    private void resolveTaxonNames(final List<String> ids) {
+        mResolvedTaxa.addAll(ids);
+
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    JSONObject response = fetchJson(INaturalistService.API_HOST + "/taxa/" + android.text.TextUtils.join(",", ids) +
+                            "?locale=" + mApp.getPrefLocale());
+                    final JSONArray results = response.optJSONArray("results");
+                    if (results == null) return;
+
+                    runOnUiThread(new Runnable() {
+                        @Override
+                        public void run() {
+                            if (isFinishing() || (mSearchFilters == null)) return;
+
+                            for (int i = 0; i < results.length(); i++) {
+                                JSONObject taxon = results.optJSONObject(i);
+                                if (taxon == null) continue;
+                                String id = String.valueOf(taxon.optInt("id"));
+                                String label = taxonLabel(taxon);
+                                if (mSearchFilters.identTaxa.containsKey(id)) mSearchFilters.identTaxa.put(id, label);
+                                if (mSearchFilters.identTaxaExclusive.containsKey(id)) mSearchFilters.identTaxaExclusive.put(id, label);
+                            }
+                            refreshTaxaLists();
+                        }
+                    });
+                } catch (Exception e) {
+                    Logger.tag(TAG).error(e);
+                }
+            }
+        }).start();
+    }
+
+    private static String taxonLabel(JSONObject taxon) {
+        String name = taxon.optString("name");
+        String common = taxon.optString("preferred_common_name");
+        if (android.text.TextUtils.isEmpty(common) || common.equals("null")) return name;
+        return common + " (" + name + ")";
+    }
+
+    private static JSONObject fetchJson(String urlString) throws Exception {
+        java.net.HttpURLConnection conn = (java.net.HttpURLConnection) new java.net.URL(urlString).openConnection();
+        try {
+            conn.setConnectTimeout(10000);
+            conn.setReadTimeout(15000);
+            conn.setRequestProperty("Accept", "application/json");
+            java.io.BufferedReader reader = new java.io.BufferedReader(new java.io.InputStreamReader(conn.getInputStream(), "UTF-8"));
+            StringBuilder body = new StringBuilder();
+            String line;
+            while ((line = reader.readLine()) != null) body.append(line);
+            reader.close();
+            return new JSONObject(body.toString());
+        } finally {
+            conn.disconnect();
+        }
+    }
+
+    // Search-as-you-type dialog (public taxa autocomplete endpoint). The picked taxon is added to the given list.
+    private void showTaxonSearchDialog(final java.util.LinkedHashMap<String, String> targetTaxa, int titleResId) {
+        final Handler handler = new Handler(android.os.Looper.getMainLooper());
+        final ArrayList<JSONObject> results = new ArrayList<>();
+        final int[] requestId = {0};
+
+        android.widget.LinearLayout content = new android.widget.LinearLayout(this);
+        content.setOrientation(android.widget.LinearLayout.VERTICAL);
+        content.setPadding(dp(20), dp(12), dp(20), 0);
+
+        final EditText query = new EditText(this);
+        query.setHint(R.string.filter_search_taxa);
+        query.setSingleLine(true);
+        query.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        content.addView(query, new android.widget.LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        final android.widget.ListView list = new android.widget.ListView(this);
+        content.addView(list, new android.widget.LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(320)));
+
+        final ArrayAdapter<JSONObject> adapter = new ArrayAdapter<JSONObject>(this, android.R.layout.simple_list_item_2, android.R.id.text1, results) {
+            @Override
+            public View getView(int position, View convertView, ViewGroup parent) {
+                View view = super.getView(position, convertView, parent);
+                JSONObject taxon = getItem(position);
+                String name = taxon.optString("name");
+                String common = taxon.optString("preferred_common_name");
+                boolean hasCommon = !android.text.TextUtils.isEmpty(common) && !common.equals("null");
+                String rank = StringUtils.capitalize(taxon.optString("rank"));
+
+                ((TextView) view.findViewById(android.R.id.text1)).setText(hasCommon ? common : name);
+                ((TextView) view.findViewById(android.R.id.text2)).setText((hasCommon ? name + " · " : "") + rank);
+                return view;
+            }
+        };
+        list.setAdapter(adapter);
+
+        final android.app.AlertDialog dialog = new android.app.AlertDialog.Builder(this)
+                .setTitle(titleResId)
+                .setView(content)
+                .setNegativeButton(android.R.string.cancel, null)
+                .create();
+
+        list.setOnItemClickListener(new AdapterView.OnItemClickListener() {
+            @Override
+            public void onItemClick(AdapterView<?> parent, View view, int position, long id) {
+                JSONObject taxon = results.get(position);
+                if (mSearchFilters != null) {
+                    targetTaxa.put(String.valueOf(taxon.optInt("id")), taxonLabel(taxon));
+                    refreshViewState();
+                }
+                dialog.dismiss();
+            }
+        });
+
+        final Runnable[] pending = {null};
+        query.addTextChangedListener(new TextWatcher() {
+            @Override
+            public void beforeTextChanged(CharSequence s, int start, int count, int after) { }
+
+            @Override
+            public void onTextChanged(CharSequence s, int start, int before, int count) { }
+
+            @Override
+            public void afterTextChanged(Editable s) {
+                if (pending[0] != null) handler.removeCallbacks(pending[0]);
+
+                final String text = s.toString().trim();
+                final int thisRequest = ++requestId[0];
+                if (text.length() < 2) {
+                    results.clear();
+                    adapter.notifyDataSetChanged();
+                    return;
+                }
+
+                // Wait until the user pauses typing
+                pending[0] = new Runnable() {
+                    @Override
+                    public void run() {
+                        new Thread(new Runnable() {
+                            @Override
+                            public void run() {
+                                try {
+                                    JSONObject response = fetchJson(INaturalistService.API_HOST + "/taxa/autocomplete?per_page=30&q=" +
+                                            java.net.URLEncoder.encode(text, "UTF-8") +
+                                            "&locale=" + mApp.getPrefLocale());
+                                    final JSONArray found = response.optJSONArray("results");
+
+                                    runOnUiThread(new Runnable() {
+                                        @Override
+                                        public void run() {
+                                            // Ignore stale answers (user kept typing / closed the dialog)
+                                            if ((thisRequest != requestId[0]) || !dialog.isShowing()) return;
+
+                                            results.clear();
+                                            for (int i = 0; (found != null) && (i < found.length()); i++) {
+                                                JSONObject taxon = found.optJSONObject(i);
+                                                if (taxon != null) results.add(taxon);
+                                            }
+                                            adapter.notifyDataSetChanged();
+                                        }
+                                    });
+                                } catch (Exception e) {
+                                    Logger.tag(TAG).error(e);
+                                }
+                            }
+                        }).start();
+                    }
+                };
+                handler.postDelayed(pending[0], 350);
+            }
+        });
+
+        dialog.show();
+        query.requestFocus();
+        if (dialog.getWindow() != null) {
+            dialog.getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE);
         }
     }
 

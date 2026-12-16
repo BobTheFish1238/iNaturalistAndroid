@@ -881,6 +881,17 @@ public class ExploreActivity extends BaseFragmentActivity {
             builder.append(", ");
         }
 
+        String identTaxa = ExploreSearchFilters.taxonLabels(mSearchFilters.identTaxa);
+        if (identTaxa != null) {
+            builder.append(String.format(getString(R.string.filter_ident_taxa_with_value), identTaxa));
+            builder.append(", ");
+        }
+        String identTaxaExclusive = ExploreSearchFilters.taxonLabels(mSearchFilters.identTaxaExclusive);
+        if (identTaxaExclusive != null) {
+            builder.append(String.format(getString(R.string.filter_ident_taxa_exclusive_with_value), identTaxaExclusive));
+            builder.append(", ");
+        }
+
         List<String> geoprivacyValues = Arrays.asList(getResources().getStringArray(R.array.explore_geoprivacy_values));
         List<String> geoprivacyLabels = Arrays.asList(getResources().getStringArray(R.array.explore_geoprivacy_items));
         if (mSearchFilters.geoprivacy != null) {
