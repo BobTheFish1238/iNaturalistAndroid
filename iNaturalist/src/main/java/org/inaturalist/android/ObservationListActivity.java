@@ -78,7 +78,7 @@ public class ObservationListActivity extends BaseFragmentActivity implements INo
     public final static String PARAM_FROM_OBS_EDITOR = "from_obs_editor";
     protected static final int REQUEST_CODE_OBSERVATION_VIEWER = 0x1001;
 
-    @State public boolean[] mIsGrid = new boolean[] { false, false, false };
+    @State public boolean[] mIsGrid = new boolean[] { true, false, false }; // Observations tab defaults to grid (with the RG badge)
 
     private NewsReceiver mNewsReceiver;
     private RefreshUserDetailsReceiver mRefreshUserDetailsReceiver;
