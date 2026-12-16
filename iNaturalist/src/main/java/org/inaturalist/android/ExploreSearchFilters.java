@@ -111,6 +111,28 @@ public class ExploreSearchFilters implements Serializable {
     // and that don't have a dedicated filter in the UI. Key = param name, value = param value
     public LinkedHashMap<String, String> extraParams = new LinkedHashMap<>();
 
+    // Identification taxon filters (key = taxon ID, value = display label - may be null when not known yet):
+    //  - identTaxa: observations with an identification of ANY of these taxa (or their descendants) -> ident_taxon_id
+    //  - identTaxaExclusive: observations with identifications of ALL of these taxa -> ident_taxon_id_exclusive
+    public LinkedHashMap<String, String> identTaxa = new LinkedHashMap<>();
+    public LinkedHashMap<String, String> identTaxaExclusive = new LinkedHashMap<>();
+
+    /** Comma separated taxon IDs (e.g. "47126,3"), or null if empty */
+    public static String taxonIds(Map<String, String> taxa) {
+        if ((taxa == null) || taxa.isEmpty()) return null;
+        return StringUtils.join(taxa.keySet(), ",");
+    }
+
+    /** Human readable list of taxa (falls back to the ID when the name isn't known), or null if empty */
+    public static String taxonLabels(Map<String, String> taxa) {
+        if ((taxa == null) || taxa.isEmpty()) return null;
+        java.util.ArrayList<String> labels = new java.util.ArrayList<>();
+        for (Map.Entry<String, String> taxon : taxa.entrySet()) {
+            labels.add(StringUtils.isEmpty(taxon.getValue()) ? taxon.getKey() : taxon.getValue());
+        }
+        return StringUtils.join(labels, ", ");
+    }
+
     public ExploreSearchFilters() {
         resetToDefault();
     }
@@ -147,6 +169,8 @@ public class ExploreSearchFilters implements Serializable {
         taxonGeoprivacy = null;
         maxPositionalAccuracy = null;
         oauthApplicationId = null;
+        identTaxa = new LinkedHashMap<>();
+        identTaxaExclusive = new LinkedHashMap<>();
         extraParams = new LinkedHashMap<>();
     }
 
@@ -165,6 +189,8 @@ public class ExploreSearchFilters implements Serializable {
                 (withoutIdentUser != null) ||
                 (geoprivacy != null) || (taxonGeoprivacy != null) ||
                 (maxPositionalAccuracy != null) || (oauthApplicationId != null) ||
+                ((identTaxa != null) && !identTaxa.isEmpty()) ||
+                ((identTaxaExclusive != null) && !identTaxaExclusive.isEmpty()) ||
                 (extraParams != null && !extraParams.isEmpty());
     }
 
@@ -191,6 +217,9 @@ public class ExploreSearchFilters implements Serializable {
         try {
             user = userJson != null ? new JSONObject(userJson) : null;
             withoutIdentUser = withoutIdentUserJson != null ? new JSONObject(withoutIdentUserJson) : null;
+            // Filters saved by an older version of the app don't have these
+            if (identTaxa == null) identTaxa = new LinkedHashMap<>();
+            if (identTaxaExclusive == null) identTaxaExclusive = new LinkedHashMap<>();
             project = projectJson != null ? new JSONObject(projectJson) : null;
             place = placeJson != null ? new JSONObject(placeJson) : null;
             taxon = taxonJson != null ? new JSONObject(taxonJson) : null;
@@ -238,6 +267,15 @@ public class ExploreSearchFilters implements Serializable {
 
         if (withoutIdentUser != null) {
             url.append("&without_ident_user_id=" + withoutIdentUser.optInt("id"));
+        }
+
+        String identTaxonIds = taxonIds(identTaxa);
+        if (identTaxonIds != null) {
+            url.append("&ident_taxon_id=" + identTaxonIds);
+        }
+        String identTaxonIdsExclusive = taxonIds(identTaxaExclusive);
+        if (identTaxonIdsExclusive != null) {
+            url.append("&ident_taxon_id_exclusive=" + identTaxonIdsExclusive);
         }
 
         if (!qualityGrade.isEmpty()) {
@@ -434,6 +472,10 @@ public class ExploreSearchFilters implements Serializable {
             withoutIdentUser = null;
         }
 
+        // Identification taxa (comma separated taxon IDs)
+        identTaxa = taxaFromParam(params, "ident_taxon_id", identTaxa);
+        identTaxaExclusive = taxaFromParam(params, "ident_taxon_id_exclusive", identTaxaExclusive);
+
         value = params.get("not_user_id");
         id = value != null ? parseInt(value) : null;
         if (id != null) {
@@ -627,6 +669,29 @@ public class ExploreSearchFilters implements Serializable {
 
         // Whatever is left is a param we don't have a filter for - keep it
         extraParams = new LinkedHashMap<>(params);
+    }
+
+    /**
+     * Parses a comma separated list of taxon IDs param (removing it from params when it's understood).
+     * Names that are already known for those IDs (in previous) are kept.
+     */
+    private static LinkedHashMap<String, String> taxaFromParam(Map<String, String> params, String name, Map<String, String> previous) {
+        LinkedHashMap<String, String> result = new LinkedHashMap<>();
+        String value = params.get(name);
+        if (value == null) return result;
+
+        if (value.isEmpty()) {
+            params.remove(name);
+        } else if (value.matches("[0-9, ]+")) {
+            for (String taxonId : value.split(",")) {
+                taxonId = taxonId.trim();
+                if (taxonId.isEmpty()) continue;
+                result.put(taxonId, previous != null ? previous.get(taxonId) : null);
+            }
+            if (!result.isEmpty()) params.remove(name);
+        } // else: not a list of IDs - kept as an extra param
+
+        return result;
     }
 
     private static boolean isGeoprivacyValue(String value) {

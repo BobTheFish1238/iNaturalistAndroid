@@ -267,6 +267,8 @@ public class ObservationViewerFragment extends Fragment implements AnnotationsAd
     @State(AndroidStateBundlers.JSONArrayBundler.class) public JSONArray mObservationSubscriptions = null;
     @State public boolean mFollowingObservation = false;
     
+    private TextView mObservationFieldsTitle;
+    private ViewGroup mObservationFieldsSection;
     private TextView mMetadataObservationID;
     private ViewGroup mMetadataObservationIDRow;
     private TextView mMetadataObservationUUID;
@@ -809,6 +811,8 @@ public class ObservationViewerFragment extends Fragment implements AnnotationsAd
 
         mHelper = new ActivityHelper(getActivity());
 
+        mObservationFieldsTitle = (TextView) mRootView.findViewById(R.id.observation_fields_title);
+        mObservationFieldsSection = (ViewGroup) mRootView.findViewById(R.id.observation_fields_section);
         mMetadataObservationID = (TextView) mRootView.findViewById(R.id.observation_id);
         mMetadataObservationIDRow = (ViewGroup) mRootView.findViewById(R.id.metadata_id_row);
         mMetadataObservationUUID = (TextView) mRootView.findViewById(R.id.observation_uuid);
@@ -1117,6 +1121,8 @@ public class ObservationViewerFragment extends Fragment implements AnnotationsAd
                 mMetadataObservationURLRow.setVisibility(View.GONE);
             }
         }
+
+        refreshObservationFields();
 
     }
 
@@ -2294,6 +2300,141 @@ public class ObservationViewerFragment extends Fragment implements AnnotationsAd
         } else {
             mNotesContainer.setVisibility(View.GONE);
         }
+
+        refreshObservationFields();
+    }
+
+    // Number of lines a long value (e.g. a DNA sequence) shows before it's tapped to expand
+    private static final int OBSERVATION_FIELD_COLLAPSED_LINES = 4;
+
+    /**
+     * Shows the observation fields ("ofvs" in the observation JSON - e.g. "DNA Barcode ITS") at the bottom
+     * of the page, like the website does: the field name, and its value under it.
+     *  - Tapping a field name opens the field's page on the website
+     *  - Tapping a taxon value opens that taxon
+     *  - Long values (e.g. DNA sequences) are collapsed - tap to expand/collapse
+     *  - Long-pressing a value copies it to the clipboard
+     */
+    private void refreshObservationFields() {
+        if ((mObservationFieldsSection == null) || (mObservationFieldsTitle == null) || (getActivity() == null)) return;
+
+        JSONArray ofvs = null;
+        if (mObsJson != null) {
+            try {
+                ofvs = new JSONObject(mObsJson).optJSONArray("ofvs");
+            } catch (JSONException e) {
+                Logger.tag(TAG).error(e);
+            }
+        }
+
+        mObservationFieldsSection.removeAllViews();
+
+        float density = getResources().getDisplayMetrics().density;
+        int count = 0;
+
+        for (int i = 0; (ofvs != null) && (i < ofvs.length()); i++) {
+            final JSONObject ofv = ofvs.optJSONObject(i);
+            if (ofv == null) continue;
+
+            final JSONObject field = ofv.optJSONObject("observation_field");
+            String name = ofv.optString("name", "");
+            if ((name.length() == 0) && (field != null)) name = field.optString("name", "");
+            String datatype = ofv.optString("datatype", "");
+            if ((datatype.length() == 0) && (field != null)) datatype = field.optString("datatype", "");
+            final int fieldId = ofv.has("field_id") ? ofv.optInt("field_id") : (field != null ? field.optInt("id") : 0);
+
+            String rawValue = ofv.isNull("value") ? "" : ofv.optString("value", "").trim();
+            final JSONObject valueTaxon = "taxon".equals(datatype) ? ofv.optJSONObject("taxon") : null;
+            String displayValue = rawValue;
+            if (valueTaxon != null) {
+                String sciName = valueTaxon.optString("name", "");
+                String common = valueTaxon.isNull("preferred_common_name") ? "" : valueTaxon.optString("preferred_common_name", "");
+                displayValue = common.length() > 0 ? common + " (" + sciName + ")" : sciName;
+            }
+            if (displayValue.length() == 0) continue; // Nothing to show
+            final String copyValue = displayValue;
+
+            LinearLayout row = new LinearLayout(getActivity());
+            row.setOrientation(LinearLayout.VERTICAL);
+            row.setPadding(0, 0, 0, Math.round(12 * density));
+
+            // Field name
+            TextView nameView = new TextView(getActivity());
+            nameView.setText(name);
+            nameView.setTextSize(15);
+            nameView.setTextColor(Color.parseColor("#808080"));
+            nameView.setTypeface(nameView.getTypeface(), android.graphics.Typeface.BOLD);
+            nameView.setTextDirection(View.TEXT_DIRECTION_LOCALE);
+            if (fieldId > 0) {
+                nameView.setOnClickListener(v -> {
+                    String inatNetwork = mApp.getInaturalistNetworkMember();
+                    String inatHost = mApp.getStringResourceByName("inat_host_" + inatNetwork);
+                    Intent i1 = new Intent(Intent.ACTION_VIEW);
+                    i1.setData(Uri.parse(inatHost + "/observation_fields/" + fieldId));
+                    try {
+                        startActivity(i1);
+                    } catch (Exception e) {
+                        Logger.tag(TAG).error(e);
+                    }
+                });
+            }
+            row.addView(nameView);
+
+            // Field value
+            final TextView valueView = new TextView(getActivity());
+            valueView.setText(displayValue);
+            valueView.setTextSize(15);
+            valueView.setTextColor(Color.parseColor("#333333"));
+            valueView.setTextDirection(View.TEXT_DIRECTION_LOCALE);
+            valueView.setPadding(0, Math.round(2 * density), 0, 0);
+
+            if ("dna".equals(datatype)) {
+                // DNA sequences: monospace, broken anywhere, collapsed until tapped
+                valueView.setTypeface(android.graphics.Typeface.MONOSPACE);
+                valueView.setTextSize(13);
+                valueView.setTextDirection(View.TEXT_DIRECTION_LTR);
+                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M) {
+                    valueView.setBreakStrategy(android.text.Layout.BREAK_STRATEGY_SIMPLE);
+                }
+            } else if (valueTaxon == null) {
+                // Make links (e.g. a URL field) clickable
+                android.text.util.Linkify.addLinks(valueView, android.text.util.Linkify.WEB_URLS | android.text.util.Linkify.EMAIL_ADDRESSES);
+            }
+
+            if (valueTaxon != null) {
+                valueView.setTextColor(getResources().getColor(R.color.inatapptheme_color));
+                valueView.setOnClickListener(v -> {
+                    Intent intent = new Intent(getActivity(), TaxonActivity.class);
+                    intent.putExtra(TaxonActivity.TAXON, new BetterJSONObject(valueTaxon));
+                    intent.putExtra(TaxonActivity.DOWNLOAD_TAXON, true);
+                    startActivity(intent);
+                });
+            } else if ("dna".equals(datatype) || (displayValue.length() > 200)) {
+                valueView.setMaxLines(OBSERVATION_FIELD_COLLAPSED_LINES);
+                valueView.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                valueView.setOnClickListener(v -> {
+                    boolean collapsed = valueView.getMaxLines() == OBSERVATION_FIELD_COLLAPSED_LINES;
+                    valueView.setMaxLines(collapsed ? Integer.MAX_VALUE : OBSERVATION_FIELD_COLLAPSED_LINES);
+                    valueView.setEllipsize(collapsed ? null : android.text.TextUtils.TruncateAt.END);
+                });
+            }
+
+            valueView.setOnLongClickListener(v -> {
+                FileUtils.copyToClipBoard(getActivity(), copyValue);
+                Toast.makeText(getActivity(), R.string.observation_field_value_copied, Toast.LENGTH_SHORT).show();
+                return true;
+            });
+
+            row.addView(valueView);
+
+            mObservationFieldsSection.addView(row, new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            count++;
+        }
+
+        int visibility = count > 0 ? View.VISIBLE : View.GONE;
+        mObservationFieldsTitle.setVisibility(visibility);
+        mObservationFieldsSection.setVisibility(visibility);
     }
 
 
