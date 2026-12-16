@@ -770,7 +770,9 @@ public class INaturalistApp extends MultiDexApplication implements OnMapsSdkInit
         if (ObservationListActivity.sActivityCreated) {
             for (int i = 0; i < inatNetworks.length; i++) {
                 getPackageManager().setComponentEnabledSetting(
-                        new ComponentName(packageName, String.format("%s.%s.%s", packageName, ObservationListActivity.class.getSimpleName(), inatNetworks[i])),
+                        // The launcher aliases are named after the Java class (namespace org.inaturalist.android), which differs
+                        // from the package name now that the mod uses its own application ID (org.inaturalist.android.mod)
+                        new ComponentName(packageName, ObservationListActivity.class.getName() + "." + inatNetworks[i]),
                         inatNetworks[i].equalsIgnoreCase(networkForLabel) ? PackageManager.COMPONENT_ENABLED_STATE_ENABLED : PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP);
             }
         } else {
